@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <script src="./components/stock-chart.js" type="module"></script>
+  <title>mgc longshort</title>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      font-size: 16px;
+      font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+      background: #f5f6f8;
+      color: #1f2933;
+      box-sizing: border-box;
+    }
+    div {
+      box-sizing: border-box;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0,0,0,0.2);
+      border-radius: 3px;
+    }
+    .container {
+      display: flex;
+      height: 100%;
+      --right-width: min(430px, 36vw);
+    }
+    .left {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+    }
+    .chart {
+      width: 100%;
+      height: 100%;
+    }
+    stock-chart {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .right {
+      width: var(--right-width);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid #e2e6eb;
+      background: #fff;
+    }
+    .analysis-panel {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 0;
+      gap: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-section {
+      background: #fff;
+      border-top: 1px solid #d7d8de;
+      border-bottom: 1px solid #d7d8de;
+      border-left: 0;
+      border-right: 0;
+      border-radius: 0;
+      padding: 12px 12px 10px;
+      position: relative;
+    }
+    .panel-title {
+      font-size: 28px;
+      line-height: 1;
+      font-weight: 700;
+      font-family: Georgia, "Times New Roman", serif;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-title.small {
+      font-size: 15px;
+      font-family: Georgia, "Times New Roman", serif;
+      margin-bottom: 8px;
+    }
+    .panel-title.actions {
+      font-size: 14px;
+      font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .stat-card {
+      padding: 8px;
+      border-radius: 10px;
+      background: #f3f3f4;
+      border: 1px solid #e2e2e6;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: center;
+    }
+    .stat-label {
+      font-size: 13px;
+      color: #7d7d82;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    .stat-value {
+      font-size: 24px;
+      font-weight: 600;
+      font-family: Georgia, "Times New Roman", serif;
+      color: #2b2b2e;
+    }
+    .stat-value.positive {
+      color: #ff5d00;
+    }
+    .stat-value.negative {
+      color: #009060;
+    }
+    .panel-meta {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #6b7684;
+    }
+    .panel-error {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #d14343;
+    }
+    .filters-form {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #f4f5f7;
+      border-radius: 12px;
+      padding: 6px 8px;
+    }
+    .field-label {
+      flex: 0 0 auto;
+      font-size: 13px;
+      color: #34353a;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    .field-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: 1px solid #d0d4dc;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s ease;
+      background: #f2f2f3;
+    }
+    .field-input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      margin-top: 2px;
+    }
+    .field-input:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+    }
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+      grid-column: 1 / -1;
+    }
+    .btn {
+      flex: 1 1 auto;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: #3b82f6;
+      color: #fff;
+    }
+    .btn.ghost {
+      background: transparent;
+      color: #2563eb;
+      border: 1px solid rgba(37,99,235,0.4);
+    }
+    .panel-section.list {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 52vh;
+      padding-top: 4px;
+    }
+    .panel-section.list.loading::after {
+      content: '加载中…';
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0.75);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      color: #4b5563;
+    }
+    .list-head {
+      display: none;
+    }
+    .signal-rows {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      margin-top: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .signal-row {
+      display: block;
+      padding: 10px 12px;
+      border-radius: 0;
+      border: 0;
+      border-top: 1px solid #d7d8de;
+      cursor: pointer;
+      transition: background 0.2s ease;
+      font-size: 13px;
+    }
+    .signal-row:hover {
+      background: #e8e8ec;
+    }
+    .signal-row.active {
+      background: #e1e4ef;
+    }
+    .signal-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .signal-left {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .signal-code {
+      font-size: 15px;
+      line-height: 1;
+      font-weight: 700;
+      font-family: Georgia, "Times New Roman", serif;
+      color: #303136;
+    }
+    .signal-time {
+      font-size: 13px;
+      line-height: 1;
+      font-family: Georgia, "Times New Roman", serif;
+      color: #4e4f56;
+    }
+    .signal-type-pill {
+      border-radius: 999px;
+      background: #e2e2e4;
+      color: #55565e;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 12px;
+      line-height: 1;
+      font-family: Georgia, "Times New Roman", serif;
+      text-transform: uppercase;
+    }
+    .signal-row-sub {
+      margin-top: 8px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: #666872;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    .signal-edge.pos {
+      color: #ff5d00;
+    }
+    .signal-edge.neg {
+      color: #009060;
+    }
+    .list-empty {
+      text-align: center;
+      padding: 20px 10px;
+      color: #6b7684;
+      font-size: 13px;
+    }
+    .hint {
+      border: none;
+      background: transparent;
+      padding: 0;
+      margin-left: 6px;
+      cursor: pointer;
+      font-size: 15px;
+      color: #a1a9b7;
+    }
+    .hint:hover {
+      color: #2563eb;
+    }
+    .tooltip-popover {
+      position: fixed;
+      z-index: 9999;
+      max-width: 240px;
+      padding: 8px 10px;
+      background: #111827;
+      color: #fff;
+      font-size: 12px;
+      line-height: 1.4;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .tooltip-popover.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+    @media (max-width: 1100px) {
+      .container {
+        flex-direction: column;
+      }
+      .left,
+      .right {
+        width: 100%;
+      }
+      .left {
+        height: 60vh;
+      }
+      .right {
+        height: auto;
+        min-height: 40vh;
+      }
+      .analysis-panel {
+        max-height: none;
+      }
+      .filters-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 760px) {
+      .panel-title {
+        font-size: 22px;
+      }
+      .filters-form {
+        grid-template-columns: 1fr;
+      }
+      .signal-left {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+      }
+    }
+  </style>
+
+  <script type="module">
+    const FILTER_STORAGE_KEY = 'futures-signal-filters-v1'
+    const DEFAULT_FILTERS = {
+      horizon: 10,
+      bodyRatio: 1.3,
+      lookback: 20,
+      volumeWindow: 12,
+      boundaryBuffer: 5,
+      takeProfit: 3,
+      costBps: 0,
+      atrEnabled: false,
+      atrPeriod: 14,
+      atrMultiplier: 2,
+      limit: 400,
+    }
+
+    function getQueryParams(key) {
+      const queryString = location.search.substring(1)
+      const paramPairs = queryString.split('&')
+      const params = {}
+      for (const pair of paramPairs) {
+        const [k, value] = pair.split('=')
+        if (k && value) {
+          params[k] = decodeURIComponent(value)
+        }
+      }
+      return params[key]
+    }
+
+    function loadFilterState() {
+      try {
+        const cached = localStorage.getItem(FILTER_STORAGE_KEY)
+        if (!cached) return {...DEFAULT_FILTERS}
+        const parsed = JSON.parse(cached)
+        return {...DEFAULT_FILTERS, ...parsed}
+      } catch(err) {
+        return {...DEFAULT_FILTERS}
+      }
+    }
+
+    function saveFilterState(state) {
+      localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state))
+    }
+
+    function clampNumber(value, min, max, fallback) {
+      const num = Number(value)
+      if (Number.isNaN(num)) return fallback
+      return Math.min(Math.max(num, min), max)
+    }
+
+    function formatPercent(value, digits = 2) {
+      if (value === null || value === undefined) return '-'
+      const num = Number(value)
+      if (Number.isNaN(num)) return '-'
+      const pct = (num * 100).toFixed(digits)
+      const sign = num > 0 ? '+' : num < 0 ? '' : ''
+      return `${sign}${pct}%`
+    }
+
+    function formatPoints(value, digits = 2, suffix = 'pt') {
+      if (value === null || value === undefined) return '-'
+      const num = Number(value)
+      if (Number.isNaN(num)) return '-'
+      const sign = num > 0 ? '+' : num < 0 ? '' : ''
+      return `${sign}${num.toFixed(digits)}${suffix ? ` ${suffix}` : ''}`
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const origin = window.location.origin && window.location.origin.startsWith('http') ? window.location.origin : 'http://localhost:5000'
+      const stockChart = document.querySelector('stock-chart')
+      const statsMeta = document.getElementById('statsMeta')
+      const panelError = document.getElementById('panelError')
+      const statsValues = document.querySelectorAll('[data-stat]')
+      const signalRows = document.getElementById('signalRows')
+      const listSection = document.querySelector('.panel-section.list')
+      const filtersForm = document.getElementById('signalFilters')
+      const resetFiltersButton = document.getElementById('resetFilters')
+      const tooltipPopover = document.getElementById('tooltipPopover')
+
+      const state = {
+        code: 'MGCJ6',
+        type: 'm1',
+        time: null,
+        filters: loadFilterState(),
+        signals: [],
+        signalLookup: new Map(),
+        activeSignalId: null,
+        requestSeq: 0,
+      }
+
+      const tooltipTexts = {
+        filters: '参数说明：窗口=持仓条数；实体比=吞没强度；回看窗口=趋势计算长度；量窗=均量样本；边界过滤=开收盘前后忽略分钟；止盈=到点提前平仓；成本bps=单笔总成本；ATR开关/周期/倍数=额外强度过滤。',
+        arrows: '箭头说明：红色 ↓=做空入场；黑色 ↑=窗口到期平仓；绿色 ⇡=触发止盈平仓。鼠标悬停箭头可查看时间、价格和收益。'
+      }
+
+      document.querySelectorAll('.hint[data-hint]').forEach(btn => {
+        const key = btn.dataset.hint
+        btn.dataset.tooltip = tooltipTexts[key] || ''
+      })
+
+      function showTooltip(target) {
+        const text = target?.dataset?.tooltip
+        if (!text) return
+        tooltipPopover.textContent = text
+        const rect = target.getBoundingClientRect()
+        tooltipPopover.style.top = `${rect.bottom + window.scrollY + 8}px`
+        const maxLeft = window.innerWidth - tooltipPopover.offsetWidth - 16
+        const left = Math.min(rect.left + window.scrollX, maxLeft)
+        tooltipPopover.style.left = `${left}px`
+        tooltipPopover.classList.add('visible')
+      }
+
+      function hideTooltip() {
+        tooltipPopover.classList.remove('visible')
+      }
+
+      document.addEventListener('click', event => {
+        const hintBtn = event.target.closest('.hint')
+        if (hintBtn && hintBtn.dataset.tooltip) {
+          event.stopPropagation()
+          if (tooltipPopover.classList.contains('visible') && tooltipPopover.textContent === hintBtn.dataset.tooltip) {
+            hideTooltip()
+          } else {
+            showTooltip(hintBtn)
+          }
+        } else {
+          hideTooltip()
+        }
+      })
+
+      let time = getQueryParams('time')
+      if (/^\d{12}$/.test(time || '')) {
+        time = `${time.substring(0, 4)}-${time.substring(4, 6)}-${time.substring(6, 8)} ${time.substring(8, 10)}:${time.substring(10, 12)}`
+      }
+      if (!time) time = localStorage.getItem('futures-mgc-longshort-time') || '2026-03-01 18:00'
+      state.time = time
+
+      stockChart.setData({code: state.code, time: state.time, type: state.type})
+
+      stockChart.addEventListener('change', event => {
+        const {code, time, type} = event.detail
+        state.code = code
+        state.time = time
+        state.type = type
+        localStorage.setItem('futures-mgc-longshort-time', time)
+      })
+
+      function syncFiltersToForm() {
+        filtersForm.horizon.value = state.filters.horizon
+        filtersForm.bodyRatio.value = state.filters.bodyRatio
+        filtersForm.lookback.value = state.filters.lookback
+        filtersForm.volumeWindow.value = state.filters.volumeWindow
+        filtersForm.boundaryBuffer.value = state.filters.boundaryBuffer
+        filtersForm.takeProfit.value = state.filters.takeProfit
+        filtersForm.costBps.value = state.filters.costBps
+        filtersForm.atrEnabled.checked = !!state.filters.atrEnabled
+        filtersForm.atrPeriod.value = state.filters.atrPeriod
+        filtersForm.atrMultiplier.value = state.filters.atrMultiplier
+      }
+
+      syncFiltersToForm()
+
+      function readFiltersFromForm() {
+        const data = new FormData(filtersForm)
+        state.filters.horizon = clampNumber(data.get('horizon'), 1, 120, DEFAULT_FILTERS.horizon)
+        state.filters.bodyRatio = clampNumber(data.get('bodyRatio'), 1.0, 5, DEFAULT_FILTERS.bodyRatio)
+        state.filters.lookback = clampNumber(data.get('lookback'), 1, 200, DEFAULT_FILTERS.lookback)
+        state.filters.volumeWindow = clampNumber(data.get('volumeWindow'), 2, 120, DEFAULT_FILTERS.volumeWindow)
+        state.filters.boundaryBuffer = clampNumber(data.get('boundaryBuffer'), 0, 60, DEFAULT_FILTERS.boundaryBuffer)
+        state.filters.takeProfit = clampNumber(data.get('takeProfit'), 0, 50, DEFAULT_FILTERS.takeProfit)
+        state.filters.costBps = clampNumber(data.get('costBps'), 0, 100, DEFAULT_FILTERS.costBps)
+        state.filters.atrEnabled = filtersForm.atrEnabled.checked
+        state.filters.atrPeriod = clampNumber(data.get('atrPeriod'), 2, 200, DEFAULT_FILTERS.atrPeriod)
+        state.filters.atrMultiplier = clampNumber(data.get('atrMultiplier'), 0.1, 10, DEFAULT_FILTERS.atrMultiplier)
+        saveFilterState(state.filters)
+      }
+
+      function formatStatValue(key, rawValue) {
+        if (rawValue === null || rawValue === undefined) return '-'
+        const num = Number(rawValue)
+        if (Number.isNaN(num)) return '-'
+        if (key === 'avgPnL') return formatPercent(num, 4)
+        if (key.toLowerCase().includes('rate')) return formatPercent(num, 1)
+        if (key.toLowerCase().includes('pct') || key === 'avgGain' || key === 'avgLoss') return formatPercent(num, 2)
+        if (key.toLowerCase().includes('pts')) return formatPoints(num, 2, 'pt')
+        if (key === 'profitFactor') return num.toFixed(2)
+        return num.toFixed(0)
+      }
+
+      function getDisplayStatRaw(stats, key) {
+        // Backend avgPnL/avgGain/avgLoss use pnl sign; convert to short-direction edge.
+        if (key === 'avgPnL' || key === 'avgGain' || key === 'avgLoss') {
+          const netKeyMap = { avgPnL: 'netAvgPnL', avgGain: 'netAvgGain', avgLoss: 'netAvgLoss' }
+          const sourceKey = netKeyMap[key] && stats[netKeyMap[key]] !== undefined ? netKeyMap[key] : key
+          const raw = Number(stats[sourceKey])
+          if (Number.isNaN(raw)) return null
+          return -raw
+        }
+        return stats[key]
+      }
+
+      function renderStats(stats = {}) {
+        statsValues.forEach(el => {
+          const key = el.dataset.stat
+          const displayRaw = getDisplayStatRaw(stats, key)
+          const value = key === 'winLoss'
+            ? `${stats.netWinCount ?? stats.winCount ?? 0} / ${stats.netLossCount ?? stats.lossCount ?? 0}`
+            : formatStatValue(key, displayRaw)
+          el.textContent = value
+          el.classList.remove('positive', 'negative')
+          if (key === 'winLoss') return
+          const raw = Number(displayRaw)
+          if (!Number.isNaN(raw) && raw !== 0) {
+            el.classList.add(raw > 0 ? 'positive' : 'negative')
+          }
+        })
+        const summary = `成本 ${Number(stats.costBps ?? state.filters.costBps ?? 0).toFixed(2)} bps · 截止 ${state.time || '最新'} · ${new Date().toLocaleTimeString()}`
+        statsMeta.textContent = summary
+      }
+
+      function renderSignals(signals) {
+        state.signalLookup.clear()
+        const prevActive = state.activeSignalId
+        let hasActive = false
+        const sorted = [...signals].sort((a, b) => (b.time || '').localeCompare(a.time || ''))
+        if (!sorted.length) {
+          signalRows.innerHTML = '<div class="list-empty">暂无符合条件的信号</div>'
+          return
+        }
+        const html = []
+        for (const signal of sorted) {
+          const id = `${signal.time}-${signal.price}-${signal.exitTime}`
+          state.signalLookup.set(id, signal)
+          const edge = signal.edgePct ?? (signal.pnl !== undefined ? -signal.pnl : null)
+          const typeLabel = signal.type === 'engulfing_bear' ? 'ENGULFING_BEAR' : (signal.type || '-')
+          const volumeText = signal.volumeRatio != null ? `${Number(signal.volumeRatio).toFixed(2)}x` : '-'
+          const trendText = signal.trendScore != null ? Number(signal.trendScore).toFixed(1) : '-'
+          const edgeClass = Number(edge) >= 0 ? 'pos' : 'neg'
+          const tpHit = signal.takeProfitHit === true || signal.exitReason === 'take_profit'
+          const pnlText = signal.pnl !== undefined && signal.pnl !== null ? formatPercent(signal.pnl, 2) : '-'
+          if (state.activeSignalId === id) {
+            hasActive = true
+          }
+          html.push(`
+            <div class="signal-row ${edge > 0 ? 'win' : 'loss'} ${state.activeSignalId === id ? 'active' : ''}" data-id="${id}">
+              <div class="signal-row-head">
+                <div class="signal-left">
+                  <span class="signal-code">${signal.code || state.code}</span>
+                  <span class="signal-time">${signal.time || '-'}</span>
+                </div>
+                <span class="signal-type-pill">${typeLabel}</span>
+              </div>
+              <div class="signal-row-sub">
+                <span class="signal-edge ${edgeClass}">${formatPercent(edge, 2)}</span>
+                <span>盈亏 ${pnlText}</span>
+                <span>Vol ${volumeText.replace('x', '')}</span>
+                <span>Trend ${trendText}</span>
+                <span>TP ${tpHit ? '✓' : '×'}</span>
+              </div>
+            </div>
+          `)
+        }
+        signalRows.innerHTML = html.join('\n')
+        if (!hasActive) {
+          state.activeSignalId = null
+        }
+      }
+
+      function buildMarkersFromSignals(signals, maxCount) {
+        const limit = Math.max(0, Number(maxCount) || 0)
+        const source = limit ? signals.slice(-limit) : signals
+        const markers = []
+        for (const signal of source) {
+          const exitPrice = signal.exitPrice ?? signal.nextClose ?? null
+          const edgePct = signal.edgePct ?? (signal.pnl !== undefined ? -Number(signal.pnl) : null)
+          const pointEdge = signal.pointEdge ?? (
+            signal.price !== undefined && signal.price !== null && exitPrice !== null
+              ? Number(signal.price) - Number(exitPrice)
+              : null
+          )
+          if (signal.time) {
+            markers.push({
+              time: signal.time,
+              text: '↓',
+              color: '#d14343',
+              position: 'above',
+              tooltip: [
+                '入场(做空)',
+                signal.time || '-',
+                `价格: ${signal.price ?? '-'}`,
+                `量比: ${signal.volumeRatio ?? '-'}`,
+                `趋势: ${signal.trendScore ?? '-'}`,
+              ].join('\n'),
+            })
+          }
+          if (signal.exitTime) {
+            const isTp = signal.exitReason === 'take_profit' || signal.takeProfitHit === true
+            markers.push({
+              time: signal.exitTime,
+              text: isTp ? '⇡' : '↑',
+              color: isTp ? '#0f8f46' : '#111111',
+              position: 'below',
+              tooltip: [
+                isTp ? '平仓(止盈)' : '平仓(窗口)',
+                signal.exitTime || '-',
+                `出场价: ${exitPrice ?? '-'}`,
+                `方向收益: ${formatPercent(edgePct, 2)}`,
+                `点数: ${formatPoints(pointEdge, 2)}`,
+              ].join('\n'),
+            })
+          }
+        }
+        return markers
+      }
+
+      async function refreshSignals() {
+        readFiltersFromForm()
+        panelError.textContent = ''
+        listSection.classList.add('loading')
+        statsMeta.textContent = '正在更新...'
+        const params = new URLSearchParams()
+        params.set('code', state.code)
+        params.set('type', state.type)
+        if (state.time) params.set('time', state.time)
+        params.set('lookback', state.filters.lookback)
+        params.set('body_ratio', state.filters.bodyRatio)
+        params.set('volume_window', state.filters.volumeWindow)
+        params.set('boundary_buffer', state.filters.boundaryBuffer)
+        params.set('horizon', state.filters.horizon)
+        params.set('take_profit', state.filters.takeProfit)
+        params.set('cost_bps', state.filters.costBps)
+        params.set('atr_enabled', state.filters.atrEnabled ? '1' : '0')
+        params.set('atr_period', state.filters.atrPeriod)
+        params.set('atr_multiplier', state.filters.atrMultiplier)
+        params.set('limit', state.filters.limit)
+        const requestId = ++state.requestSeq
+        try {
+          const res = await fetch(`${origin}/api/signals?${params.toString()}`)
+          if (!res.ok) throw new Error('信号接口请求失败')
+          const payload = await res.json()
+          if (requestId !== state.requestSeq) return
+          const data = payload?.data || {}
+          state.signals = data.signals || []
+          renderSignals(state.signals)
+          renderStats(data.stats || {})
+          const markers = buildMarkersFromSignals(state.signals, state.filters.limit)
+          stockChart.setMarkers(markers)
+        } catch(err) {
+          panelError.textContent = err.message || '请求失败，请稍后重试'
+          statsMeta.textContent = '更新失败'
+        } finally {
+          listSection.classList.remove('loading')
+        }
+      }
+
+      filtersForm.addEventListener('submit', event => {
+        event.preventDefault()
+        refreshSignals()
+      })
+
+      resetFiltersButton.addEventListener('click', () => {
+        state.filters = {...DEFAULT_FILTERS}
+        saveFilterState(state.filters)
+        syncFiltersToForm()
+        refreshSignals()
+      })
+
+      signalRows.addEventListener('click', event => {
+        const row = event.target.closest('.signal-row')
+        if (!row) return
+        const id = row.dataset.id
+        const signal = state.signalLookup.get(id)
+        if (!signal) return
+        state.activeSignalId = id
+        document.querySelectorAll('.signal-row').forEach(el => {
+          el.classList.toggle('active', el.dataset.id === id)
+        })
+        if (signal.time) {
+          state.time = signal.time
+          stockChart.setData({code: state.code, time: state.time, type: state.type}, true)
+        }
+      })
+
+      await refreshSignals()
+    })
+  </script>
+</head>
+<body>
+  <div class="container">
+    <div class="left">
+      <div class="chart">
+        <stock-chart></stock-chart>
+      </div>
+    </div>
+    <div class="right">
+      <div class="analysis-panel">
+        <section class="panel-section">
+          <div class="panel-title actions">吞没阴线（做空）</div>
+        </section>
+
+        <section class="panel-section">
+          <div class="panel-title actions">参数调节 <span><button type="button" class="hint" data-hint="filters">💡</button><button type="button" class="hint" data-hint="arrows">💡</button></span></div>
+          <form class="filters-form" id="signalFilters">
+            <label class="field">
+              <div class="field-label">窗口 (条)</div>
+              <input class="field-input" type="number" name="horizon" min="1" max="120" step="1" value="10">
+            </label>
+            <label class="field">
+              <div class="field-label">实体比</div>
+              <input class="field-input" type="number" name="bodyRatio" min="1" max="5" step="0.05" value="1.3">
+            </label>
+            <label class="field">
+              <div class="field-label">回看窗口</div>
+              <input class="field-input" type="number" name="lookback" min="1" max="200" step="1" value="20">
+            </label>
+            <label class="field">
+              <div class="field-label">量窗</div>
+              <input class="field-input" type="number" name="volumeWindow" min="2" max="120" step="1" value="12">
+            </label>
+            <label class="field">
+              <div class="field-label">边界(分)</div>
+              <input class="field-input" type="number" name="boundaryBuffer" min="0" max="60" step="1" value="5">
+            </label>
+            <label class="field">
+              <div class="field-label">止盈(点)</div>
+              <input class="field-input" type="number" name="takeProfit" min="0" max="50" step="0.5" value="3">
+            </label>
+            <label class="field">
+              <div class="field-label">成本(bps)</div>
+              <input class="field-input" type="number" name="costBps" min="0" max="100" step="0.1" value="0">
+            </label>
+            <label class="field">
+              <div class="field-label">启用ATR过滤</div>
+              <input class="field-input" type="checkbox" name="atrEnabled">
+            </label>
+            <label class="field">
+              <div class="field-label">ATR周期</div>
+              <input class="field-input" type="number" name="atrPeriod" min="2" max="200" step="1" value="14">
+            </label>
+            <label class="field">
+              <div class="field-label">ATR倍数</div>
+              <input class="field-input" type="number" name="atrMultiplier" min="0.1" max="10" step="0.1" value="2">
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="btn primary">确认筛选</button>
+              <button type="button" class="btn ghost" id="resetFilters">重置</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel-section">
+          <div class="panel-title actions">数据显示</div>
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">样本数</div>
+              <div class="stat-value" data-stat="count">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">胜率</div>
+              <div class="stat-value" data-stat="winRate">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">做空方向均值</div>
+              <div class="stat-value" data-stat="avgPnL">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">做空平均盈利</div>
+              <div class="stat-value" data-stat="avgGain">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">做空平均亏损</div>
+              <div class="stat-value" data-stat="avgLoss">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Win / Loss</div>
+              <div class="stat-value" data-stat="winLoss">-</div>
+            </div>
+          </div>
+          <div class="panel-meta" id="statsMeta">-</div>
+          <div class="panel-error" id="panelError"></div>
+        </section>
+
+        <section class="panel-section list">
+          <div class="panel-title actions">所有数据列表</div>
+          <div class="list-head">
+            <div>类型</div>
+            <div>时间</div>
+            <div>Δ%</div>
+            <div>点数</div>
+          </div>
+          <div class="signal-rows" id="signalRows"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="tooltip-popover" id="tooltipPopover"></div>
+</body>
+</html>
